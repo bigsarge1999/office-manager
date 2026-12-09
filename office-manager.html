@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Sarge Office Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{color-scheme:dark;--bg:#0c1a11;--panel:#13261a;--line:#2a5238;--text:#e5eee7;--mute:#92ab99;--amber:#e3b341;--red:#ef7b6a;--ok:#7fd49a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Barlow,Arial,sans-serif}
+header{padding:20px 20px 12px;border-bottom:4px solid var(--amber);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1,h2,h3{font-family:'Barlow Condensed','Arial Narrow',sans-serif;margin:0;letter-spacing:.5px}
+h1{font-size:2rem}h2{font-size:1.5rem;margin-bottom:8px}h3{font-size:1.15rem;margin:16px 0 6px;color:var(--amber)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:12px 20px;background:#0a150e}
+nav button{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:8px 14px;font:600 1rem 'Barlow Condensed',sans-serif;cursor:pointer}
+nav button[aria-selected=true]{background:var(--amber);color:#16210f;border-color:var(--amber)}
+main{max-width:900px;margin:0 auto;padding:20px}
+section{display:none}section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);padding:14px 16px;margin:10px 0}
+label{display:block;font-size:.9rem;color:var(--mute);margin:8px 0 2px}
+input,textarea{width:100%;background:#0a150e;color:var(--text);border:1px solid var(--line);padding:8px;font:inherit}
+textarea{min-height:140px;font-family:ui-monospace,monospace;font-size:.9rem}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+button.go{background:var(--amber);color:#16210f;border:0;padding:10px 18px;font:700 1.05rem 'Barlow Condensed',sans-serif;cursor:pointer;margin-top:10px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.flag{color:var(--amber)}.bad{color:var(--red)}.good{color:var(--ok)}.mute{color:var(--mute)}
+ul{padding-left:20px;margin:6px 0}li{margin:3px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:right}th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+#status{font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Big Sarge Office Manager</h1>
+  <div><span id="status" class="mute">Not connected</span> <button class="go" id="connect" style="margin:0 0 0 8px">Connect Google</button></div>
+</header>
+<nav role="tablist" id="tabs"></nav>
+<main>
+
+<section id="manager">
+  <h2>Office Manager</h2>
+  <p class="mute">Reads your calendar, email, and Drive. It never sends, moves, renames, or deletes anything.</p>
+  <div class="card">
+    <label for="cid">Google OAuth client ID (saved in this browser only)</label>
+    <input id="cid" placeholder="123456-abc.apps.googleusercontent.com">
+  </div>
+  <div class="card" id="setup"></div>
+  <button class="go" id="brief">Run nightly brief</button>
+  <div id="briefOut"></div>
+</section>
+
+<section id="appts">
+  <h2>Appointments</h2>
+  <button class="go" id="apptGo">Check next 7 days</button>
+  <div id="apptOut"></div>
+</section>
+
+<section id="mail">
+  <h2>Email triage</h2>
+  <p class="mute">Sorted by sender and subject rules. Message bodies are not read.</p>
+  <button class="go" id="mailGo">Triage last 24 hours</button>
+  <div id="mailOut"></div>
+</section>
+
+<section id="drive">
+  <h2>Drive organizer</h2>
+  <p class="mute">Proposes names and folders only. You make the changes in Drive.</p>
+  <button class="go" id="driveGo">Review recent files</button>
+  <div id="driveOut"></div>
+</section>
+
+<section id="quote">
+  <h2>Dispatch quoter</h2>
+  <div class="row">
+    <div><label for="q1">Loaded miles</label><input id="q1" type="number" value="300"></div>
+    <div><label for="q2">Deadhead miles</label><input id="q2" type="number" value="50"></div>
+    <div><label for="q3">Rate per loaded mile ($)</label><input id="q3" type="number" step="0.01" value="2.25"></div>
+    <div><label for="q4">Truck MPG</label><input id="q4" type="number" step="0.1" value="11"></div>
+    <div><label for="q5">Diesel price ($/gal)</label><input id="q5" type="number" step="0.01" value="3.80"></div>
+    <div><label for="q6">Tolls and other costs ($)</label><input id="q6" type="number" step="0.01" value="0"></div>
+    <div><label for="q7">Target margin (%)</label><input id="q7" type="number" value="35"></div>
+  </div>
+  <button class="go" id="quoteGo">Build quote</button>
+  <div id="quoteOut"></div>
+</section>
+
+<section id="fuel">
+  <h2>Fuel and expenses</h2>
+  <p class="mute">Paste one fill per line: date, gallons, total dollars, odometer (odometer optional). A header line is fine.</p>
+  <textarea id="fuelIn" placeholder="2026-11-03, 28.4, 109.12, 214500"></textarea>
+  <button class="go" id="fuelGo">Analyze</button>
+  <div id="fuelOut"></div>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=n=>'$'+n.toFixed(2);
+const SCOPES=['https://www.googleapis.com/auth/gmail.readonly','https://www.googleapis.com/auth/calendar.readonly','https://www.googleapis.com/auth/drive.metadata.readonly'].join(' ');
+let token=null;
+
+// ---------- tabs ----------
+const TABS=[['manager','Office Manager'],['appts','Appointments'],['mail','Email'],['drive','Drive'],['quote','Quotes'],['fuel','Fuel']];
+TABS.forEach(([id,name],i)=>{
+  const b=document.createElement('button');b.textContent=name;b.setAttribute('role','tab');b.dataset.id=id;
+  b.onclick=()=>show(id);$('tabs').appendChild(b);
+});
+function show(id){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===id));
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===id));
+}
+show('manager');
+
+// ---------- Google connection ----------
+try{$('cid').value=localStorage.getItem('bgt_cid')||''}catch(e){}
+// ---------- connection check ----------
+(function(){
+  const s=$('setup'),standalone=!!(navigator.standalone||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches));
+  const ok=(c,t)=>'<li class="'+(c?'good':'bad')+'">'+(c?'\u2714 ':'\u2718 ')+t+'</li>';
+  function draw(){
+    const gis=!!(window.google&&google.accounts);
+    s.innerHTML='<h3>Connection check</h3><ul>'+
+      ok(location.protocol==='https:','Page is opened from a secure web address (https). Opened from: '+esc(location.origin))+
+      ok(!!$('cid').value.trim(),'Google client ID is entered')+
+      ok(gis,'Google sign-in script loaded')+
+      ok(!standalone,'Opened in Safari or a browser tab (not from a Home Screen icon)')+'</ul>'+
+      '<p class="mute">In Google Cloud, go to APIs &amp; Services &gt; Credentials, open your Web application OAuth client, and add this under Authorized JavaScript origins, exactly: <b>'+esc(location.origin)+'</b> (no slash or page name at the end). Also enable the Gmail, Google Calendar and Google Drive APIs, and add your Google account as a Test user on the consent screen.</p>';
+  }
+  draw();$('cid').addEventListener('input',draw);setTimeout(draw,1500);setTimeout(draw,4000);
+})();
+const setBad=m=>{$('status').textContent=m;$('status').className='bad'};
+$('connect').onclick=()=>{
+  const cid=$('cid').value.trim();
+  if(!cid){$('status').textContent='Enter your OAuth client ID first';$('status').className='bad';return}
+  try{localStorage.setItem('bgt_cid',cid)}catch(e){}
+  if(!window.google||!google.accounts){$('status').textContent='Google sign-in script is still loading. Try again.';$('status').className='bad';return}
+  google.accounts.oauth2.initTokenClient({client_id:cid,scope:SCOPES,callback:r=>{
+    if(r.error){setBad('Sign-in failed: '+r.error+(r.error==='access_denied'?'. Approve all three permissions and try again.':''));return}
+    token=r.access_token;$('status').textContent='Connected (read-only)';$('status').className='good';
+  },error_callback:e=>{
+    const t=e&&e.type;
+    setBad(t==='popup_failed_to_open'?'Safari blocked the Google window. Turn off Block Pop-ups for Safari, then press Connect Google again.':t==='popup_closed'?'The Google window closed before sign-in finished. Press Connect Google and finish the steps.':'Sign-in problem: '+(t||'unknown'));
+  }}).requestAccessToken();
+};
+async function api(url){
+  if(!token)throw new Error('Not connected. Press Connect Google first.');
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+token}});
+  if(r.status===401){token=null;$('status').textContent='Not connected';$('status').className='mute';throw new Error('The connection expired (Google connections last about an hour). Press Connect Google again.')}
+  if(r.status===403)throw new Error('Google refused (403). In Google Cloud, enable the Gmail, Calendar and Drive APIs for this project, and approve all three permissions when you connect.');
+  if(!r.ok)throw new Error('Google returned '+r.status+' '+r.statusText);
+  return r.json();
+}
+const fail=(el,e)=>{el.innerHTML='<div class="card bad">'+esc(e.message)+'</div>'};
+
+// ---------- appointment-tracker ----------
+async function getEvents(from,to){
+  const u='https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=100&timeMin='+encodeURIComponent(from.toISOString())+'&timeMax='+encodeURIComponent(to.toISOString());
+  return (await api(u)).items||[];
+}
+const ev=e=>({title:e.summary||'(no title)',loc:e.location||'',desc:e.description||'',
+  s:new Date(e.start.dateTime||e.start.date),en:new Date(e.end.dateTime||e.end.date),allDay:!e.start.dateTime});
+const tm=d=>d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const dayLabel=d=>d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+function renderEvents(list){
+  if(!list.length)return '<div class="card">Nothing on the calendar.</div>';
+  const days={};list.map(ev).forEach(x=>{(days[x.s.toDateString()]??=[]).push(x)});
+  let h='';
+  for(const k in days){
+    const a=days[k];h+='<div class="card"><h3>'+esc(dayLabel(a[0].s))+'</h3><ul>';
+    a.forEach((x,i)=>{
+      const flags=[];
+      if(!x.loc&&!x.allDay)flags.push('no location');
+      if(!x.desc&&!x.loc&&!x.allDay)flags.push('no details');
+      const p=a[i-1];
+      if(p&&!p.allDay&&!x.allDay){
+        if(x.s<p.en)flags.push('overlaps '+p.title);
+        else if((x.s-p.en)/60000<30)flags.push('under 30 min after '+p.title);
+      }
+      h+='<li>'+esc(x.title)+' <span class="mute">'+(x.allDay?'all day':tm(x.s)+' to '+tm(x.en))+(x.loc?', '+esc(x.loc):'')+'</span>'+(flags.length?' <span class="flag">['+esc(flags.join('; '))+']</span>':'')+'</li>';
+    });
+    h+='</ul></div>';
+  }
+  return h;
+}
+$('apptGo').onclick=async()=>{
+  const o=$('apptOut');o.textContent='Reading calendar...';
+  try{const f=new Date();const t=new Date(f.getTime()+7*864e5);o.innerHTML=renderEvents(await getEvents(f,t))}catch(e){fail(o,e)}
+};
+
+// ---------- email-triage ----------
+const RX_IGNORE=/beehiiv|substack|medium\.com|newsletter|jobalert|linkedin|indeed|rentcafe|promo|marketing|deals@/i;
+const RX_ACT=/invoice|past due|payment due|balance|\bbill\b|\bdue\b|quote|\bload\b|broker|dispatch|\bDOT\b|FMCSA|insurance|permit|urgent|deadline|reschedul|cancel|expir/i;
+async function getMail(){
+  const l=await api('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q='+encodeURIComponent('newer_than:1d'));
+  const msgs=await Promise.all((l.messages||[]).map(m=>api('https://gmail.googleapis.com/gmail/v1/users/me/messages/'+m.id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject')));
+  const out={act:[],read:[],ignore:0};
+  msgs.forEach(m=>{
+    const h=n=>(m.payload.headers.find(x=>x.name===n)||{}).value||'';
+    const from=h('From'),subj=h('Subject'),labels=m.labelIds||[];
+    const promo=labels.includes('CATEGORY_PROMOTIONS')||labels.includes('CATEGORY_SOCIAL')||RX_IGNORE.test(from);
+    if(promo)out.ignore++;
+    else if(RX_ACT.test(subj))out.act.push({from,subj});
+    else out.read.push({from,subj});
+  });
+  return out;
+}
+function renderMail(r){
+  const li=a=>a.length?'<ul>'+a.map(x=>'<li>'+esc(x.subj)+' <span class="mute">from '+esc(x.from.replace(/<.*>/,'').trim()||x.from)+'</span></li>').join('')+'</ul>':'<p class="mute">None.</p>';
+  return '<div class="card"><h3>Act today</h3>'+li(r.act)+'<h3>Read soon</h3>'+li(r.read)+'<h3>Ignore</h3><p class="mute">'+r.ignore+' threads of marketing, newsletters, and automated noise.</p></div>';
+}
+$('mailGo').onclick=async()=>{
+  const o=$('mailOut');o.textContent='Reading inbox...';
+  try{o.innerHTML=renderMail(await getMail())}catch(e){fail(o,e)}
+};
+
+// ---------- drive-organizer ----------
+const FOLDER_BY_TYPE=[[/video|image/,'Media'],[/pdf/,'PDFs'],[/document|word|text/,'Documents'],[/spreadsheet|excel|csv/,'Spreadsheets'],[/presentation|powerpoint/,'Presentations']];
+$('driveGo').onclick=async()=>{
+  const o=$('driveOut');o.textContent='Reading Drive...';
+  try{
+    const d=await api('https://www.googleapis.com/drive/v3/files?pageSize=60&orderBy=modifiedTime%20desc&q=trashed%3Dfalse&fields=files(id,name,mimeType,modifiedTime,webViewLink)');
+    const files=(d.files||[]).filter(f=>f.mimeType!=='application/vnd.google-apps.folder');
+    const seen={},dupes=[],rename=[],groups={};
+    files.forEach(f=>{
+      const k=f.name.toLowerCase();if(seen[k])dupes.push(f);seen[k]=1;
+      if(/^(IMG_|DSC|PXL_|v\d{4,}|untitled|copy of|screenshot)/i.test(f.name)||f.name.replace(/\.\w+$/,'').length<=3)rename.push(f);
+      const g=(FOLDER_BY_TYPE.find(([rx])=>rx.test(f.mimeType))||[0,'Other'])[1];(groups[g]??=[]).push(f);
+    });
+    const link=f=>'<a style="color:var(--amber)" target="_blank" rel="noopener" href="'+esc(f.webViewLink||'#')+'">'+esc(f.name)+'</a>';
+    let h='<div class="card"><h3>Needs a real name</h3>'+(rename.length?'<ul>'+rename.map(f=>'<li>'+link(f)+' <span class="mute">modified '+esc(f.modifiedTime.slice(0,10))+'</span></li>').join('')+'</ul>':'<p class="mute">None.</p>')+'</div>';
+    h+='<div class="card"><h3>Duplicate names</h3>'+(dupes.length?'<ul>'+dupes.map(f=>'<li>'+link(f)+'</li>').join('')+'</ul>':'<p class="mute">None.</p>')+'</div>';
+    h+='<div class="card"><h3>Suggested folders (by file type)</h3><ul>'+Object.keys(groups).map(g=>'<li>'+esc(g)+': '+groups[g].length+' files</li>').join('')+'</ul><p class="mute">Suggested naming: YYYY-MM-DD Topic Description.</p></div>';
+    o.innerHTML=h;
+  }catch(e){fail(o,e)}
+};
+
+// ---------- dispatch-quoter ----------
+$('quoteGo').onclick=()=>{
+  const v=i=>parseFloat($(i).value)||0;
+  const L=v('q1'),D=v('q2'),R=v('q3'),M=v('q4'),P=v('q5'),X=v('q6'),T=v('q7')/100;
+  const o=$('quoteOut');
+  if(!L||!M){o.innerHTML='<div class="card bad">Enter loaded miles and MPG.</div>';return}
+  const lh=L*R,gal=(L+D)/M,fuel=gal*P,cost=fuel+X,profit=lh-cost,margin=lh?profit/lh:0;
+  const needRate=T<1?(cost/(1-T))/L:0;
+  o.innerHTML='<div class="card"><h3>Math</h3><ul>'+
+   '<li>Linehaul: '+L+' loaded mi x '+money(R)+' = <b>'+money(lh)+'</b></li>'+
+   '<li>Fuel: ('+L+' + '+D+' deadhead) / '+M+' mpg = '+gal.toFixed(1)+' gal x '+money(P)+' = <b>'+money(fuel)+'</b></li>'+
+   '<li>Tolls and other: '+money(X)+'</li>'+
+   '<li>Trip cost (fuel + other): '+money(cost)+'</li>'+
+   '<li>Left after fuel and other: <b class="'+(profit>=0?'good':'bad')+'">'+money(profit)+'</b> ('+(margin*100).toFixed(1)+'% of linehaul)</li>'+
+   '<li>Rate per loaded mile to reach a '+(T*100)+'% margin: <b>'+money(needRate)+'</b></li></ul>'+
+   '<p class="mute">Fuel and listed costs only. Truck payment, insurance, maintenance, and your pay are not included.</p></div>';
+};
+
+// ---------- fuel-expense-analyst ----------
+const wk=d=>{const x=new Date(d);x.setDate(x.getDate()-((x.getDay()+6)%7));return x.toISOString().slice(0,10)};
+$('fuelGo').onclick=()=>{
+  const o=$('fuelOut'),rows=[],bad=[];
+  $('fuelIn').value.split('\n').forEach((ln,i)=>{
+    const p=ln.split(',').map(s=>s.trim());if(!ln.trim()||isNaN(parseFloat(p[1])))return;
+    const d=new Date(p[0]);
+    if(isNaN(d)){bad.push('Line '+(i+1)+': unreadable date');return}
+    rows.push({date:p[0],d,gal:parseFloat(p[1]),tot:parseFloat(p[2]),odo:p[3]?parseFloat(p[3]):null});
+  });
+  if(!rows.length){o.innerHTML='<div class="card bad">No readable rows. Use: date, gallons, total, odometer.</div>';return}
+  rows.sort((a,b)=>a.d-b.d);
+  const agg=(keyFn)=>{const m={};rows.forEach(r=>{const k=keyFn(r);m[k]??={gal:0,tot:0,n:0};m[k].gal+=r.gal;m[k].tot+=r.tot;m[k].n++});return m};
+  const table=(m,l)=>'<div class="scroll"><table><tr><th>'+l+'</th><th>Fills</th><th>Gallons</th><th>Dollars</th><th>$/gal</th></tr>'+Object.keys(m).sort().map(k=>'<tr><td>'+esc(k)+'</td><td>'+m[k].n+'</td><td>'+m[k].gal.toFixed(1)+'</td><td>'+money(m[k].tot)+'</td><td>'+money(m[k].tot/m[k].gal)+'</td></tr>').join('')+'</table></div>';
+  const ppg=rows.map(r=>r.tot/r.gal).sort((a,b)=>a-b),med=ppg[Math.floor(ppg.length/2)];
+  const flags=[...bad];
+  rows.forEach((r,i)=>{
+    if(r.tot/r.gal>med*1.25)flags.push(r.date+': $'+(r.tot/r.gal).toFixed(2)+'/gal is well above your median of '+money(med));
+    if(r.odo==null)flags.push(r.date+': missing odometer');
+    if(i&&rows[i-1].date===r.date&&rows[i-1].gal===r.gal&&rows[i-1].tot===r.tot)flags.push(r.date+': possible duplicate entry');
+  });
+  const withOdo=rows.filter(r=>r.odo!=null);let mpgTxt='<p class="mute">MPG needs odometer readings on at least two fills.</p>';
+  if(withOdo.length>1){
+    const a=withOdo[0],b=withOdo[withOdo.length-1],mi=b.odo-a.odo,g=withOdo.slice(1).reduce((s,r)=>s+r.gal,0);
+    mpgTxt=mi>0&&g>0?'<p>Miles '+mi+' / gallons '+g.toFixed(1)+' (fills after the first) = <b>'+(mi/g).toFixed(2)+' mpg</b></p>':'<p class="bad">Odometer readings do not increase. Check them.</p>';
+  }
+  const G=rows.reduce((s,r)=>s+r.gal,0),T=rows.reduce((s,r)=>s+r.tot,0);
+  o.innerHTML='<div class="card"><h3>Summary</h3><p>'+rows.length+' fills, '+G.toFixed(1)+' gal, '+money(T)+' total, '+money(T/G)+' average per gallon ('+T.toFixed(2)+' / '+G.toFixed(1)+').</p>'+mpgTxt+'</div>'+
+   '<div class="card"><h3>Flags</h3>'+(flags.length?'<ul class="flag">'+flags.map(f=>'<li>'+esc(f)+'</li>').join('')+'</ul>':'<p class="good">No outliers found.</p>')+'</div>'+
+   '<div class="card"><h3>By week (starting Monday)</h3>'+table(agg(r=>wk(r.d)),'Week')+'<h3>By month</h3>'+table(agg(r=>r.date.slice(0,7)),'Month')+'</div>';
+};
+
+// ---------- nightly brief (the manager combining the helpers) ----------
+$('brief').onclick=async()=>{
+  const o=$('briefOut');o.textContent='Working...';
+  const t0=new Date();t0.setHours(0,0,0,0);const a=new Date(t0.getTime()+864e5),b=new Date(a.getTime()+864e5);
+  let h='';
+  const [ap,ma]=await Promise.allSettled([getEvents(a,b),getMail()]);
+  h+='<div class="card"><h3>1. Tomorrow\'s appointments ('+esc(dayLabel(a))+')</h3>'+(ap.status==='fulfilled'?(ap.value.length?renderEvents(ap.value):'<p>None. No conflicts.</p>'):'<p class="bad">Calendar problem: '+esc(ap.reason.message)+'</p>')+'</div>';
+  if(ma.status==='fulfilled'){h+='<div class="card"><h3>2. Email that needs action</h3>'+(ma.value.act.length?'<ul>'+ma.value.act.map(x=>'<li>'+esc(x.subj)+'</li>').join('')+'</ul>':'<p>Nothing needs action.</p>')+'</div>';
+    h+='<div class="card"><h3>3. Anything else worth knowing</h3><p>'+ma.value.read.length+' other emails to read soon, '+ma.value.ignore+' ignored.</p></div>';}
+  else h+='<div class="card"><h3>2. Email that needs action</h3><p class="bad">Gmail problem: '+esc(ma.reason.message)+'</p></div>';
+  o.innerHTML=h;
+};
+</script>
+</body>
+</html>
